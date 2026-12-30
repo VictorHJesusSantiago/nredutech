@@ -160,14 +160,23 @@ class SettingsController extends Controller
         return $latestFile;
     }
 
+    private function backupFilePath(string $filename): string
+    {
+        if ($filename === '' || $filename !== basename($filename)
+            || str_contains($filename, '/') || str_contains($filename, '\\')
+            || !Str::endsWith(strtolower($filename), '.zip')) {
+            abort(404);
+        }
+
+        return $this->backupPath . '/' . $filename;
+    }
+
     public function initiateBackup(Request $request): HttpRedirectResponse
     {
         try {
             $initiatingUser = Auth::user();
 
             Artisan::call('backup:run');
-            $request->session()->forget('auth.password_confirmed_at');
-
             $latestBackup = $this->findLatestBackupFile();
 
             if (!$latestBackup) {
@@ -218,7 +227,7 @@ class SettingsController extends Controller
 
                 Notificacao::create([
                     'titulo' => 'Backup Realizado com Sucesso',
-                    'mensagem' => "Um novo backup foi concluído em {$backupDate} por <strong>{$initiatingUserName}</strong>. Tamanho: {$backupDetails['latestBackupSize']}.",
+                    'mensagem' => "Um novo backup foi concluído em {$backupDate} por {$initiatingUserName}. Tamanho: {$backupDetails['latestBackupSize']}.",
                     'data_envio' => now(),
                     'status_mensagem' => 'enviada',
                     'id_usuario' => $admin->id_usuario,
@@ -255,7 +264,7 @@ class SettingsController extends Controller
     public function downloadBackup(Request $request, $filename)
     {
         $disk = Storage::disk($this->backupDisk);
-        $fullPath = $this->backupPath . '/' . $filename;
+        $fullPath = $this->backupFilePath((string) $filename);
 
         if (!$disk->exists($fullPath)) {
             return redirect()->route('settings')->with('error', 'Arquivo de backup não encontrado.');
@@ -273,7 +282,7 @@ class SettingsController extends Controller
     public function downloadFile($filename)
     {
         $disk = Storage::disk($this->backupDisk);
-        $fullPath = $this->backupPath . '/' . $filename;
+        $fullPath = $this->backupFilePath((string) $filename);
 
         if (!$disk->exists($fullPath)) {
             abort(404, 'Arquivo de backup não encontrado.');
@@ -333,19 +342,18 @@ class SettingsController extends Controller
 
             $commandTool = ($dbDriver === 'mariadb') ? env('MARIADB_CLI_PATH', 'mariadb') : env('MYSQL_CLI_PATH', 'mysql');
 
-            $command = sprintf(
-                '%s -h %s -P %s -u %s %s %s < %s',
-                escapeshellcmd($commandTool),
-                escapeshellarg($dbHost),
-                escapeshellarg($dbPort),
-                escapeshellarg($dbUser),
-                $dbPass ? '-p' . escapeshellarg($dbPass) : '',
-                escapeshellarg($dbName),
-                escapeshellarg($filePath)
-            );
-
             set_time_limit(600); 
-            $process = Process::fromShellCommandline($command, null, null, null, 600.0);
+            $sqlInput = fopen($filePath, 'rb');
+            if ($sqlInput === false) {
+                return Redirect::route('settings.backup.restore')->with('error', 'Could not read restore file.');
+            }
+            $process = new Process(
+                [$commandTool, '-h', (string) $dbHost, '-P', (string) $dbPort, '-u', (string) $dbUser, (string) $dbName],
+                base_path(),
+                $dbPass !== '' ? ['MYSQL_PWD' => (string) $dbPass] : null,
+                $sqlInput,
+                600.0
+            );
 
             try {
                 $process->mustRun();
@@ -363,7 +371,8 @@ class SettingsController extends Controller
                 Log::error("Falha na restauração (Exception Geral) com o driver {$dbDriver}: " . $e->getMessage());
                 return Redirect::route('settings.backup.restore')->with('error', 'Falha inesperada na restauração: ' . $e->getMessage());
             } finally {
-                if (file_exists($filePath)) {
+                if (is_resource($sqlInput)) {
+                    fclose($sqlInput);
                 }
             }
         }

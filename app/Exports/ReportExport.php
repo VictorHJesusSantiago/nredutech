@@ -16,7 +16,7 @@ class ReportExport implements FromCollection, WithHeadings
         $this->data = $data->map(function ($row) use ($headings) {
             $rowData = [];
             foreach (array_keys($headings) as $key) {
-                $rowData[] = data_get($row, $key);
+                $rowData[] = SpreadsheetCellSanitizer::safe(data_get($row, $key));
             }
             return $rowData;
         });
