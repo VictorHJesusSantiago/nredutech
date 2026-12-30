@@ -24,7 +24,7 @@ class SingleReportSheet implements FromCollection, WithHeadings, WithTitle, Shou
         $this->data = $data->map(function ($row) {
             $rowData = [];
             foreach ($this->columnKeys as $key) {
-                $rowData[] = data_get($row, $key);
+                $rowData[] = SpreadsheetCellSanitizer::safe(data_get($row, $key));
             }
             return $rowData;
         });

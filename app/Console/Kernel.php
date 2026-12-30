@@ -16,7 +16,7 @@ class Kernel extends ConsoleKernel
         $schedule->command('backup:monitor')->daily()->at('02:00');
         $schedule->command('backup:clean')->daily()->at('03:00');
         
-        $schedule->command('nre:run-scheduled-backup')->daily()->at('01:30'); 
+        $schedule->command('backup:run-scheduled')->daily()->at('01:30');
     }
 
     protected function commands(): void

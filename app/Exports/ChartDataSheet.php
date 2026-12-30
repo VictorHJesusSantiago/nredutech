@@ -40,19 +40,19 @@ class ChartDataSheet implements FromArray, WithHeadings, WithTitle
 
                 if (is_array($firstItem) && isset($firstItem['label']) && isset($firstItem['value'])) {
                     foreach($data as $item) {
-                        $rows[] = [
+                        $rows[] = array_map([SpreadsheetCellSanitizer::class, 'safe'], [
                             $title,
                             $item['label'],
                             $item['value']
-                        ];
+                        ]);
                     }
                 } else {
                     foreach($data as $key => $value) {
-                        $rows[] = [
+                        $rows[] = array_map([SpreadsheetCellSanitizer::class, 'safe'], [
                             $title,
                             $key,
                             $value
-                        ];
+                        ]);
                     }
                 }
             }

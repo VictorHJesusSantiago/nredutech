@@ -23,8 +23,8 @@ class KpiSheet implements FromCollection, WithHeadings, WithTitle
         $collection = collect();
         foreach ($this->kpis as $key => $value) {
             $collection->push([
-                'Indicador' => $this->formatKey($key),
-                'Valor' => $value
+                'Indicador' => SpreadsheetCellSanitizer::safe($this->formatKey($key)),
+                'Valor' => SpreadsheetCellSanitizer::safe($value)
             ]);
         }
         return $collection;
