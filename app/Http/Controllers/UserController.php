@@ -20,9 +20,10 @@ class UserController extends Controller
     public function index(Request $request): View
     {
         $user = Auth::user();
+        $this->authorizeUserManagement();
         $query = Usuario::query()->with('escola');
 
-        if ($user->tipo_usuario === 'diretor' && $user->id_escola) {
+        if ($user->tipo_usuario === 'diretor') {
             $query->where('id_escola', $user->id_escola)
                   ->where('tipo_usuario', '!=', 'administrador');
         }
@@ -89,6 +90,7 @@ class UserController extends Controller
     public function create(): View
     {
         $userAutenticado = Auth::user();
+        $this->authorizeUserManagement();
         $perfilUsuarioLogado = Usuario::where('email', $userAutenticado->email)->first();
 
         $escolas = collect();
@@ -105,12 +107,19 @@ class UserController extends Controller
 
       public function store(StoreUserRequest $request): RedirectResponse
     {
+        $actor = Auth::user();
+        $this->authorizeUserManagement();
         $validatedData = $request->validated();
+        if ($actor->tipo_usuario === 'diretor') {
+            if (($validatedData['tipo_usuario'] ?? null) === 'administrador') {
+                abort(403);
+            }
+            $validatedData['id_escola'] = $actor->id_escola;
+        }
         $validatedData['data_registro'] = now();
         $validatedData['password'] = Hash::make($validatedData['password']);
         $usuario = Usuario::create($validatedData);
         
-        $actor = Auth::user();
         $administradores = Usuario::where('tipo_usuario', 'administrador')->where('status_aprovacao', 'ativo')->get();
         $diretoresDaEscola = collect();
         if ($usuario->id_escola) {
@@ -140,6 +149,7 @@ class UserController extends Controller
 
     public function show(Usuario $usuario): View
     {
+        $this->authorizeUserManagement($usuario);
         $usuario->load(['escola', 'preferencias', 'notificacoes']);
         return view('users.index', compact('usuario'));
     }
@@ -147,6 +157,7 @@ class UserController extends Controller
     public function edit(Usuario $usuario): View|RedirectResponse
     {
         $userAutenticado = Auth::user();
+        $this->authorizeUserManagement($usuario);
         if ($userAutenticado->tipo_usuario === 'administrador' && $usuario->tipo_usuario === 'administrador' && $userAutenticado->id_usuario !== $usuario->id_usuario && $usuario->status_aprovacao === 'ativo') {
             return redirect()->route('usuarios.index')->with('error', 'Administradores não podem editar outros administradores ativos.');
         }
@@ -167,6 +178,7 @@ class UserController extends Controller
      public function update(UpdateUserRequest $request, Usuario $usuario): RedirectResponse
     {
         $actor = Auth::user();
+        $this->authorizeUserManagement($usuario);
         if ($actor->tipo_usuario === 'administrador' && $usuario->tipo_usuario === 'administrador' && $actor->id_usuario !== $usuario->id_usuario && $usuario->status_aprovacao === 'ativo') {
             return redirect()->route('usuarios.index')->with('error', 'Administradores não podem editar outros administradores ativos.');
         }
@@ -179,7 +191,7 @@ class UserController extends Controller
 
         if ($actor->tipo_usuario === 'diretor') {
             unset($validatedData['tipo_usuario']);
-            unset($validatedData['id_escola']);
+            $validatedData['id_escola'] = $actor->id_escola;
         }
 
         $usuario->update($validatedData);
@@ -244,8 +256,9 @@ class UserController extends Controller
     public function destroy(Usuario $usuario): RedirectResponse
     {
         $actor = Auth::user();
+        $this->authorizeUserManagement($usuario);
 
-        if ($usuario->id_usuario === $actor->id_usuario) {
+        if ((string) $usuario->id_usuario === (string) $actor->id_usuario) {
             return redirect()->route('usuarios.index')->with('error', 'Você não pode excluir sua própria conta.');
         }
 
@@ -288,4 +301,22 @@ class UserController extends Controller
         
         return redirect()->route('usuarios.index')->with('success', 'Usuário excluído com sucesso!');
     }
+    private function authorizeUserManagement(?Usuario $target = null): void
+    {
+        $actor = Auth::user();
+        if ($actor->tipo_usuario === 'administrador') {
+            return;
+        }
+
+        if ($actor->tipo_usuario === 'diretor' && $actor->id_escola) {
+            if ($target && ($target->tipo_usuario === 'administrador'
+                || (string) $target->id_escola !== (string) $actor->id_escola)) {
+                abort(403);
+            }
+            return;
+        }
+
+        abort(403);
+    }
+
 }

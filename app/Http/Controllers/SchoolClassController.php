@@ -24,9 +24,14 @@ class SchoolClassController extends Controller
         $queryTurmas = Turma::query()->with('escola');
         $queryEscolas = Escola::query();
 
-        if ($usuarioLogado->tipo_usuario !== 'administrador' && $usuarioLogado->id_escola) {
-            $queryTurmas->where('id_escola', $usuarioLogado->id_escola);
-            $queryEscolas->where('id_escola', $usuarioLogado->id_escola);
+        if ($usuarioLogado->tipo_usuario !== 'administrador') {
+            if ($usuarioLogado->id_escola) {
+                $queryTurmas->where('id_escola', $usuarioLogado->id_escola);
+                $queryEscolas->where('id_escola', $usuarioLogado->id_escola);
+            } else {
+                $queryTurmas->whereRaw('1 = 0');
+                $queryEscolas->whereRaw('1 = 0');
+            }
         }
 
         $queryTurmas->when($request->query('ano_letivo'), function ($q, $ano) {
@@ -58,7 +63,15 @@ class SchoolClassController extends Controller
 
     public function store(StoreSchoolClassRequest $request): RedirectResponse
     {
-        $turma = Turma::create($request->validated());
+        $actor = Auth::user();
+        $data = $request->validated();
+        if ($actor->tipo_usuario !== 'administrador') {
+            if (!$actor->id_escola) {
+                abort(403);
+            }
+            $data['id_escola'] = $actor->id_escola;
+        }
+        $turma = Turma::create($data);
         
         $this->sendClassChangeNotification(
             $turma,
@@ -113,7 +126,11 @@ class SchoolClassController extends Controller
     public function update(UpdateSchoolClassRequest $request, Turma $turma): RedirectResponse 
     {
         $this->authorizeTurmaAccess($turma);
-        $turma->update($request->validated());
+        $data = $request->validated();
+        if (Auth::user()->tipo_usuario !== 'administrador') {
+            $data['id_escola'] = $turma->id_escola;
+        }
+        $turma->update($data);
         
         $this->sendClassChangeNotification(
             $turma,
@@ -149,7 +166,7 @@ class SchoolClassController extends Controller
         if ($usuarioLogado->tipo_usuario === 'administrador') {
             return;
         }
-        if ($usuarioLogado->id_escola !== $turma->id_escola) {
+        if (!$usuarioLogado->id_escola || (string) $usuarioLogado->id_escola !== (string) $turma->id_escola) {
             abort(403, 'Acesso não autorizado a esta turma.');
         }
     }

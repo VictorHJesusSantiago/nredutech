@@ -1,5 +1,12 @@
 <?php
 
+$backupArchivePassword = env('BACKUP_ARCHIVE_PASSWORD');
+
+if (env('APP_ENV') === 'production'
+    && (!is_string($backupArchivePassword) || strlen($backupArchivePassword) < 32)) {
+    throw new \RuntimeException('Production backups require BACKUP_ARCHIVE_PASSWORD with at least 32 characters.');
+}
+
 return [
 
     'backup' => [
@@ -13,6 +20,9 @@ return [
                 'exclude' => [
                     base_path('vendor'),
                     base_path('node_modules'),
+                    base_path('.env'),
+                    base_path('.git'),
+                    base_path('bootstrap/cache'),
                     storage_path(),
                 ],
 
@@ -50,7 +60,7 @@ return [
 
         'temporary_directory' => storage_path('app/backup-temp'),
 
-        'password' => env('BACKUP_ARCHIVE_PASSWORD'),
+        'password' => $backupArchivePassword,
 
         'encryption' => 'default',
 
