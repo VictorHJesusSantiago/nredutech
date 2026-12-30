@@ -30,8 +30,12 @@ class AppointmentController extends Controller
         $authUser = Auth::user();
         $ofertasQuery = OfertaComponente::with(['componenteCurricular', 'turma', 'professor']);
 
-        if ($authUser->tipo_usuario === 'diretor' && $authUser->id_escola) {
-            $ofertasQuery->whereHas('turma', fn($q) => $q->where('id_escola', $authUser->id_escola));
+        if ($authUser->tipo_usuario === 'diretor') {
+            if ($authUser->id_escola) {
+                $ofertasQuery->whereHas('turma', fn($q) => $q->where('id_escola', $authUser->id_escola));
+            } else {
+                $ofertasQuery->whereRaw('1 = 0');
+            }
         } elseif ($authUser->tipo_usuario === 'professor') {
             $ofertasQuery->where('id_professor', $authUser->id_usuario);
         }
@@ -70,8 +74,14 @@ class AppointmentController extends Controller
 
         if ($authUser->tipo_usuario === 'professor') {
              $meusAgendamentosQuery->where('oferta_componentes.id_professor', $authUser->id_usuario);
-        } elseif ($authUser->tipo_usuario === 'diretor' && $authUser->id_escola) {
-            $meusAgendamentosQuery->where('turmas.id_escola', $authUser->id_escola);
+        } elseif ($authUser->tipo_usuario === 'diretor') {
+            if ($authUser->id_escola) {
+                $meusAgendamentosQuery->where('turmas.id_escola', $authUser->id_escola);
+            } else {
+                $meusAgendamentosQuery->whereRaw('1 = 0');
+            }
+        } elseif ($authUser->tipo_usuario !== 'administrador') {
+            $meusAgendamentosQuery->whereRaw('1 = 0');
         }
             
         $meusAgendamentosQuery->where('data_hora_inicio', '>=', now());
@@ -117,15 +127,29 @@ class AppointmentController extends Controller
 
     public function getCalendarEvents(Request $request): AnonymousResourceCollection
     {
+        $dates = $request->validate([
+            'start' => 'required|date',
+            'end' => 'required|date|after:start',
+        ]);
+        $start = Carbon::parse($dates['start']);
+        $end = Carbon::parse($dates['end']);
+        if ($start->diffInDays($end) > 93) {
+            abort(422, 'O intervalo do calendário não pode exceder 93 dias.');
+        }
+
         $authUser = Auth::user();
         $query = Agendamento::query()
             ->with(['recurso', 'oferta.turma.escola', 'oferta.professor', 'oferta.componenteCurricular'])
-            ->whereBetween('data_hora_inicio', [$request->start, $request->end]);
+            ->whereBetween('data_hora_inicio', [$start, $end]);
 
-        if ($authUser->tipo_usuario !== 'administrador' && $authUser->id_escola) {
-            $query->whereHas('oferta.turma', function ($q) use ($authUser) {
-                $q->where('id_escola', $authUser->id_escola);
-            });
+        if ($authUser->tipo_usuario !== 'administrador') {
+            if ($authUser->id_escola) {
+                $query->whereHas('oferta.turma', function ($q) use ($authUser) {
+                    $q->where('id_escola', $authUser->id_escola);
+                });
+            } else {
+                $query->whereRaw('1 = 0');
+            }
         }
         $agendamentos = $query->get();
         return AppointmentResource::collection($agendamentos);
@@ -133,15 +157,27 @@ class AppointmentController extends Controller
 
     public function getAvailabilityForDate(Request $request): JsonResponse
     {
-        $request->validate(['date' => 'required|date_format:Y-m-d']);
+        $request->validate([
+            'date' => 'required|date_format:Y-m-d',
+            'disponiveis_search' => 'nullable|string|max:100',
+            'disponiveis_sort_by' => 'nullable|in:nome,quantidade,criador_nome,escola_nome',
+            'disponiveis_order' => 'nullable|in:asc,desc',
+            'agendados_search' => 'nullable|string|max:100',
+            'agendados_sort_by' => 'nullable|in:recurso.nome,recurso.quantidade,data_hora_inicio,oferta.turma.serie,oferta.professor.nome_completo,escola_nome',
+            'agendados_order' => 'nullable|in:asc,desc',
+        ]);
         $date = Carbon::parse($request->date)->setTimezone(config('app.timezone'));
         $startOfDay = $date->copy()->startOfDay();
         $endOfDay = $date->copy()->endOfDay();
         $authUser = Auth::user();
 
         $agendamentosDoDiaQuery = Agendamento::query()->whereBetween('data_hora_inicio', [$startOfDay, $endOfDay]);
-        if ($authUser->tipo_usuario !== 'administrador' && $authUser->id_escola) {
-            $agendamentosDoDiaQuery->whereHas('oferta.turma', fn($q) => $q->where('id_escola', $authUser->id_escola));
+        if ($authUser->tipo_usuario !== 'administrador') {
+            if ($authUser->id_escola) {
+                $agendamentosDoDiaQuery->whereHas('oferta.turma', fn($q) => $q->where('id_escola', $authUser->id_escola));
+            } else {
+                $agendamentosDoDiaQuery->whereRaw('1 = 0');
+            }
         }
 
         $recursosDisponiveisQuery = RecursoDidatico::query()
@@ -187,8 +223,12 @@ class AppointmentController extends Controller
         $agendadosQuery = Agendamento::with(['recurso', 'oferta.turma.escola', 'oferta.professor', 'oferta.componenteCurricular'])
             ->whereBetween('agendamentos.data_hora_inicio', [$startOfDay, $endOfDay]);
 
-        if ($authUser->tipo_usuario !== 'administrador' && $authUser->id_escola) {
-            $agendadosQuery->whereHas('oferta.turma', fn($q) => $q->where('id_escola', $authUser->id_escola));
+        if ($authUser->tipo_usuario !== 'administrador') {
+            if ($authUser->id_escola) {
+                $agendadosQuery->whereHas('oferta.turma', fn($q) => $q->where('id_escola', $authUser->id_escola));
+            } else {
+                $agendadosQuery->whereRaw('1 = 0');
+            }
         }
         
         $agendadosQuery->join('recursos_didaticos', 'agendamentos.id_recurso', '=', 'recursos_didaticos.id_recurso')
@@ -259,7 +299,15 @@ class AppointmentController extends Controller
         $this->authorizeResourceAccess($recurso);
 
         $oferta = OfertaComponente::findOrFail($request->id_oferta);
-        if ($user->tipo_usuario === 'professor' && $oferta->id_professor !== $user->id_usuario) {
+        $oferta->loadMissing('turma');
+        if (!$oferta->turma) {
+            abort(404);
+        }
+        if ($user->tipo_usuario !== 'administrador'
+            && (!$user->id_escola || (string) $user->id_escola !== (string) $oferta->turma->id_escola)) {
+            abort(403, 'A oferta pertence a outra escola.');
+        }
+        if ($user->tipo_usuario === 'professor' && (string) $oferta->id_professor !== (string) $user->id_usuario) {
              abort(403, 'Professores só podem agendar em suas próprias ofertas.');
         }
 

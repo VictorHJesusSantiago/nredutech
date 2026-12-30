@@ -315,14 +315,14 @@ class ReportController extends Controller
 
         $zip = new ZipArchive;
         $zipFileName = $isSingleReport ? $filenameBase . $fileNameSuffix . '.zip' : $filenameBase . '_pdf_reports.zip';
-        $tempZipPath = storage_path('app/temp/' . $zipFileName);
+        $tempZipPath = storage_path('app/temp/' . Str::uuid() . '_' . $zipFileName);
         File::ensureDirectoryExists(dirname($tempZipPath));
 
         if ($zip->open($tempZipPath, ZipArchive::CREATE | ZipArchive::OVERWRITE) !== TRUE) {
             throw new \Exception("Não foi possível criar o arquivo ZIP para os PDFs.");
         }
 
-        $tempPdfDir = storage_path('app/temp/pdf_temp_' . uniqid());
+        $tempPdfDir = storage_path('app/temp/pdf_temp_' . Str::uuid());
         File::ensureDirectoryExists($tempPdfDir);
 
         if (!empty(array_filter($stats)) || !empty(array_filter($chartData, fn($c) => $c->isNotEmpty()))) {
@@ -390,14 +390,14 @@ class ReportController extends Controller
 
         $zip = new ZipArchive;
         $zipFileName = $filenameBase . '_csv_reports.zip';
-        $tempZipPath = storage_path('app/temp/' . $zipFileName);
+        $tempZipPath = storage_path('app/temp/' . Str::uuid() . '_' . $zipFileName);
         File::ensureDirectoryExists(dirname($tempZipPath));
 
         if ($zip->open($tempZipPath, ZipArchive::CREATE | ZipArchive::OVERWRITE) !== TRUE) {
             throw new \Exception("Não foi possível criar o arquivo ZIP em {$tempZipPath}");
         }
 
-        $tempCsvDir = storage_path('app/temp/csv_temp_' . uniqid());
+        $tempCsvDir = storage_path('app/temp/csv_temp_' . Str::uuid());
         File::ensureDirectoryExists($tempCsvDir);
 
         if (!empty(array_filter($stats)) || !empty(array_filter($chartData, fn($c) => $c->isNotEmpty()))) {
@@ -409,7 +409,7 @@ class ReportController extends Controller
                 foreach ($stats as $key => $value) {
                     $formattedKey = preg_replace('/(?<=\\w)(?=[A-Z])/', " $1", Str::ucfirst(Str::camel($key)));
                     $formattedKey = str_replace('Total ', 'Total de ', $formattedKey);
-                    fputcsv($handle, [$formattedKey, $value]);
+                    fputcsv($handle, $this->safeCsvRow([$formattedKey, $value]));
                 }
             }
 
@@ -429,7 +429,7 @@ class ReportController extends Controller
                             default => Str::ucfirst($chartKey)
                         };
                         foreach($data as $key => $value) {
-                            fputcsv($handle, [$title, $key, $value]);
+                            fputcsv($handle, $this->safeCsvRow([$title, $key, $value]));
                         }
                     }
                 }
@@ -454,7 +454,7 @@ class ReportController extends Controller
             $csvAbsolutePath = $tempCsvDir . '/' . $csvFileNameOnly;
 
             $handle = fopen($csvAbsolutePath, 'w');
-            fputcsv($handle, $columnHeaders);
+            fputcsv($handle, $this->safeCsvRow($columnHeaders));
 
             $query->chunk(500, function($results) use ($handle, $columnKeys) {
                 foreach ($results as $row) {
@@ -462,7 +462,7 @@ class ReportController extends Controller
                     foreach ($columnKeys as $key) {
                         $rowData[] = data_get($row, $key);
                     }
-                    fputcsv($handle, $rowData);
+                    fputcsv($handle, $this->safeCsvRow($rowData));
                 }
             });
 
@@ -483,6 +483,25 @@ class ReportController extends Controller
         return response()->download($tempZipPath, $zipFileName)->deleteFileAfterSend(true);
     }
     
+    private function safeCsvRow(array $values): array
+    {
+        return array_map(function ($value) {
+            if ($value instanceof \DateTimeInterface) {
+                $value = $value->format('Y-m-d H:i:s');
+            } elseif ($value instanceof \Stringable) {
+                $value = (string) $value;
+            }
+
+            if (!is_string($value) || is_numeric($value)) {
+                return $value;
+            }
+
+            return preg_match('/^[\x00-\x20\xEF\xBB\xBF]*[=+\-@]/', $value)
+                ? "'" . $value
+                : $value;
+        }, $values);
+    }
+
     private function getColumns($reportType): array {
         return match ($reportType) {
             'usuarios' => ['id_usuario' => 'ID', 'nome_completo' => 'Nome', 'email' => 'E-mail', 'tipo_usuario' => 'Tipo', 'escola.nome' => 'Escola', 'escola.municipio.nome' => 'Município', 'status_aprovacao' => 'Status', 'data_registro' => 'Cadastro'],
