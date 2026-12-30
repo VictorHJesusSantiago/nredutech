@@ -31,6 +31,14 @@ document.addEventListener('DOMContentLoaded', function () {
         agendados: { search: '', sort_by: 'data_hora_inicio', order: 'asc' }
     };
 
+    const escapeHtml = (value) => String(value ?? '').replace(/[&<>"']/g, character => ({
+        '&': '&amp;',
+        '<': '&lt;',
+        '>': '&gt;',
+        '"': '&quot;',
+        "'": '&#39;'
+    })[character]);
+
     const calendar = new Calendar(document.getElementById('calendar'), {
         locale: ptBrLocale,
         plugins: [dayGridPlugin, interactionPlugin, listPlugin],
@@ -109,7 +117,7 @@ document.addEventListener('DOMContentLoaded', function () {
         container.innerHTML = `
             <div class="search-input-wrapper">
                 <i class="fas fa-search search-icon"></i>
-                <input type="text" class="form-control filter-input" data-type="${type}" value="${value}" placeholder="${placeholder}" aria-label="Pesquisar">
+                <input type="text" class="form-control filter-input" data-type="${escapeHtml(type)}" value="${escapeHtml(value)}" placeholder="${escapeHtml(placeholder)}" aria-label="Pesquisar">
             </div>`;
     }
 
@@ -141,11 +149,11 @@ document.addEventListener('DOMContentLoaded', function () {
 
     const renderAvailableResourceRow = (res, date) => `
         <tr>
-            <td>${res.nome}</td>
-            <td>${res.quantidade}</td>
-            <td>${res.criador_nome || 'N/A'}</td>
-            <td>${res.escola_nome || 'Global'}</td>
-            <td><button class="btn btn-sm book-btn" data-id="${res.id_recurso}" data-name="${res.nome}" data-date="${date.toISOString().split('T')[0]}">Agendar</button></td>
+            <td>${escapeHtml(res.nome)}</td>
+            <td>${escapeHtml(res.quantidade)}</td>
+            <td>${escapeHtml(res.criador_nome || 'N/A')}</td>
+            <td>${escapeHtml(res.escola_nome || 'Global')}</td>
+            <td><button class="btn btn-sm book-btn" data-id="${escapeHtml(res.id_recurso)}" data-name="${escapeHtml(res.nome)}" data-date="${escapeHtml(date.toISOString().split('T')[0])}">Agendar</button></td>
         </tr>`;
 
     const renderScheduledResourceRow = (ag) => {
@@ -161,14 +169,14 @@ document.addEventListener('DOMContentLoaded', function () {
 
         return `
         <tr>
-            <td>${ag.recurso.nome}</td>
-            <td>${quantidade}</td>
-            <td>${horaInicio} - ${horaFim}</td>
-            <td>${turma}</td>
-            <td>${professor}</td>
-            <td>${escola}</td>
+            <td>${escapeHtml(ag.recurso?.nome || 'N/A')}</td>
+            <td>${escapeHtml(quantidade)}</td>
+            <td>${escapeHtml(horaInicio)} - ${escapeHtml(horaFim)}</td>
+            <td>${escapeHtml(turma)}</td>
+            <td>${escapeHtml(professor)}</td>
+            <td>${escapeHtml(escola)}</td>
             <td>
-                <button class="btn-cancel" data-id="${ag.id_agendamento}" data-name="${ag.recurso.nome}" ${disabledAttr}>
+                <button class="btn-cancel" data-id="${escapeHtml(ag.id_agendamento)}" data-name="${escapeHtml(ag.recurso?.nome || 'N/A')}" ${disabledAttr}>
                     Desagendar
                 </button>
             </td>
@@ -180,7 +188,7 @@ document.addEventListener('DOMContentLoaded', function () {
         let html = '<nav class="pagination-links"><ul class="pagination pagination-sm">';
         data.links.forEach(link => {
             html += `<li class="page-item ${link.active ? 'active' : ''} ${!link.url ? 'disabled' : ''}">
-                        <a class="page-link" href="#" data-url="${link.url}">${link.label.replace('&laquo;', '«').replace('&raquo;', '»')}</a>
+                        <a class="page-link" href="#" data-url="${escapeHtml(link.url || '')}">${escapeHtml(link.label)}</a>
                      </li>`;
         });
         html += '</ul></nav>';
@@ -225,7 +233,7 @@ document.addEventListener('DOMContentLoaded', function () {
             const name = e.target.dataset.name;
             Swal.fire({
                 title: 'Atenção! Ação Irreversível',
-                html: `Você tem certeza que deseja cancelar o agendamento do recurso: <br><strong>${name}</strong>?`,
+                html: `Você tem certeza que deseja cancelar o agendamento do recurso: <br><strong>${escapeHtml(name)}</strong>?`,
                 icon: 'warning',
                 showCancelButton: true,
                 confirmButtonColor: '#d33',
@@ -248,9 +256,9 @@ document.addEventListener('DOMContentLoaded', function () {
     function openBookingModal(resourceId, resourceName, date) {
         
         Swal.fire({
-            title: `Agendar: ${resourceName}`,
+            title: `Agendar: ${escapeHtml(resourceName)}`,
             html: `
-                <input type="hidden" id="swal_id_recurso" value="${resourceId}">
+                <input type="hidden" id="swal_id_recurso" value="${escapeHtml(resourceId)}">
                 
                 <div class="swal-form-group">
                     <label for="swal_oferta_search">Minha Turma/Disciplina</label>
@@ -298,12 +306,12 @@ document.addEventListener('DOMContentLoaded', function () {
                     let ofertasOptions = '';
                     if (filteredOfertas.length > 0) {
                         ofertasOptions = filteredOfertas.map(o => 
-                            `<option value="${o.id_oferta}">${o.turma.serie} / ${o.componente_curricular.nome} (${o.professor.nome_completo})</option>`
+                            `<option value="${escapeHtml(o.id_oferta)}">${escapeHtml(o.turma?.serie || '')} / ${escapeHtml(o.componente_curricular?.nome || '')} (${escapeHtml(o.professor?.nome_completo || '')})</option>`
                         ).join('');
                     } else if (allOfertas.length === 0) {
                          ofertasOptions = '<option value="" disabled>Nenhuma turma/disciplina encontrada.</option>';
                     } else {
-                        ofertasOptions = `<option value="" disabled>Nenhum resultado para "${searchTerm}"</option>`;
+                        ofertasOptions = `<option value="" disabled>Nenhum resultado para "${escapeHtml(searchTerm)}"</option>`;
                     }
                     
                     selectElement.innerHTML = ofertasOptions;
@@ -333,8 +341,8 @@ document.addEventListener('DOMContentLoaded', function () {
                 }
                 return axios.post(config.baseUrl, data)
                     .catch(error => {
-                        const msg = error.response?.data?.errors ? Object.values(error.response.data.errors).flat().join('<br>') : (error.response?.data?.message || 'Ocorreu um erro.');
-                        Swal.showValidationMessage(`Falha no agendamento: ${msg}`);
+                        const msg = error.response?.data?.errors ? Object.values(error.response.data.errors).flat().join('\n') : (error.response?.data?.message || 'Ocorreu um erro.');
+                        Swal.showValidationMessage(`Falha no agendamento: ${escapeHtml(msg).replace(/\n/g, '<br>')}`);
                     });
             }
         }).then((result) => {

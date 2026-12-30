@@ -9,7 +9,7 @@
 <body>
     <h1>{{ $titulo ?? 'Nova Notificação' }}</h1>
     <p>
-        {!! $mensagem ?? 'Você recebeu uma nova notificação.' !!}
+        {{ $mensagem ?? 'Você recebeu uma nova notificação.' }}
     </p>
     <p>
         Atenciosamente,<br>

@@ -30,7 +30,7 @@
                 </div>
                 <div class="notif-content">
                     <h4 class="notif-title">{{ $notificacao->titulo }}</h4>
-                    <p class="notif-text">{!! $notificacao->mensagem !!}</p>
+                    <p class="notif-text" style="white-space: pre-line;">{{ $notificacao->mensagem }}</p>
                     <span class="notif-date" title="{{ $notificacao->data_envio }}">
                         {{ \Carbon\Carbon::parse($notificacao->data_envio)->diffForHumans() }}
                     </span>

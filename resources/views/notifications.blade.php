@@ -15,7 +15,7 @@
                     {{ $notification->data['icon'] ?? '📬' }}
                 </div>
                 <div class="notif-content">
-                    <p class="notif-text">{!! $notification->data['text'] !!}</p>
+                    <p class="notif-text">{{ $notification->data['text'] ?? '' }}</p>
                     <span class="notif-date">{{ $notification->created_at->format('d/m/Y H:i') }}</span>
                 </div>
             </div>

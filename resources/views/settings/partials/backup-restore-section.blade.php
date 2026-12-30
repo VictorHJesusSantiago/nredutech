@@ -30,7 +30,8 @@
             </div>
         @endif
 
-        <form method="GET" action="{{ route('settings.backup.initiate') }}" class="mb-4">
+        <form method="POST" action="{{ route('settings.backup.initiate') }}" class="mb-4">
+            @csrf
             <h3 class="section-subtitle-sm">Backup Manual</h3>
             <p class="help-text">
                 Clique no botão abaixo para gerar um backup instantâneo <strong>do banco de dados e de todo o sistema</strong>. Você precisará confirmar sua senha.

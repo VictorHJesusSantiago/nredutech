@@ -31,12 +31,11 @@ Route::middleware(['auth'])->group(function () {
     Route::patch('/configuracoes/preferences', [SettingsController::class, 'updatePreferences'])->name('settings.preferences.update');
     Route::middleware(['can:administrador'])->group(function() {
         Route::patch('/configuracoes/backup/schedule', [SettingsController::class, 'updateBackupSchedule'])->name('settings.backup.schedule.update');
-        Route::get('/configuracoes/backup/download-file/{filename}', [SettingsController::class, 'downloadFile'])->name('settings.backup.download-file');
-        Route::get('/configuracoes/backup/download/latest', [SettingsController::class, 'downloadLatestBackup'])->name('settings.backup.download.latest');
-
         Route::middleware(['password.confirm'])->group(function () {
-            Route::get('/configuracoes/backup/initiate', [SettingsController::class, 'initiateBackup'])->name('settings.backup.initiate');
+            Route::post('/configuracoes/backup/initiate', [SettingsController::class, 'initiateBackup'])->name('settings.backup.initiate');
+            Route::get('/configuracoes/backup/download/latest', [SettingsController::class, 'downloadLatestBackup'])->name('settings.backup.download.latest');
             Route::get('/configuracoes/backup/download/{filename}', [SettingsController::class, 'downloadBackup'])->name('settings.backup.download');
+            Route::get('/configuracoes/backup/download-file/{filename}', [SettingsController::class, 'downloadFile'])->name('settings.backup.download-file');
             Route::get('/configuracoes/backup/restore', [SettingsController::class, 'showRestorePage'])->name('settings.backup.restore');
             Route::post('/configuracoes/backup/restore-upload', [SettingsController::class, 'uploadAndRestore'])->name('settings.backup.restore-upload');
         });
