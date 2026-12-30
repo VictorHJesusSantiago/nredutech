@@ -869,8 +869,12 @@ npm install
 cp .env.example .env
 php artisan key:generate
 
-# Configure DB_* variables in .env, then run migrations + seeders
+# Local/dev only: configure DB_*, ADMIN_INITIAL_EMAIL, and ADMIN_INITIAL_PASSWORD in .env.
+# Never seed production data; production should run `php artisan migrate --force` without `--seed`.
 php artisan migrate --seed
+
+# Cypress login/reset flows: export ADMIN_EMAIL and ADMIN_PASSWORD in the Cypress process environment.
+# Production: set BACKUP_ARCHIVE_PASSWORD to at least 32 characters before starting Laravel.
 
 # Build frontend assets for production
 npm run build
