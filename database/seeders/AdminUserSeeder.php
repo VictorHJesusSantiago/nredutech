@@ -5,27 +5,38 @@ namespace Database\Seeders;
 use Illuminate\Database\Seeder;
 use App\Models\Usuario;
 use Carbon\Carbon;
+use Illuminate\Support\Facades\Hash;
+use RuntimeException;
 
 class AdminUserSeeder extends Seeder
 {
     public function run(): void
     {
-        Usuario::create([
-            'nome_completo' => 'Victor Henrique de Jesus Santiago',
-            'username' => 'vhjsantiago',
-            'email' => 'victorhenriquedejesussantiago@gmail.com',
-            'data_nascimento' => '2005-08-25',
-            'cpf' => '905.979.410-92',
-            'rg' => '12.345.678-9',
-            'rco_siape' => '1234567',
-            'telefone' => '+5542999999999',
+        $email = env('ADMIN_INITIAL_EMAIL');
+        $password = env('ADMIN_INITIAL_PASSWORD');
+
+        if (! is_string($email) || ! filter_var($email, FILTER_VALIDATE_EMAIL)
+            || ! is_string($password) || strlen($password) < 16) {
+            throw new RuntimeException(
+                'Defina ADMIN_INITIAL_EMAIL e ADMIN_INITIAL_PASSWORD (com pelo menos 16 caracteres) antes de executar os seeders.'
+            );
+        }
+
+        Usuario::firstOrCreate(['email' => $email], [
+            'nome_completo' => env('ADMIN_INITIAL_NAME', 'Administrador'),
+            'username' => env('ADMIN_INITIAL_USERNAME', 'admin'),
+            'data_nascimento' => null,
+            'cpf' => null,
+            'rg' => null,
+            'rco_siape' => null,
+            'telefone' => null,
             'formacao' => 'Técnico em Desenvolvimento de Sistemas',
             'area_formacao' => 'Tecnologia da Informação',
             'data_registro' => Carbon::now(),
             'status_aprovacao' => 'ativo',
             'tipo_usuario' => 'administrador',
             'id_escola' => null,
-            'password' => '$argon2id$v=19$m=131072,t=8,p=1$VFZqQUpocS5Pa0FYNmcvRQ$ODJ+ZcAMQsp8IPFSMYhToaWDTzZsvqVV6wflOIlBaMA',
+            'password' => Hash::make($password),
         ]);
     }
 }

@@ -6,6 +6,7 @@ use Illuminate\Database\Seeder;
 use App\Models\Municipio;
 use App\Models\Escola;
 use Illuminate\Support\Facades\DB;
+use RuntimeException;
 
 class NreIratiSeeder extends Seeder
 {
@@ -15,6 +16,12 @@ class NreIratiSeeder extends Seeder
      */
     public function run(): void
     {
+        if (app()->environment('production')) {
+            throw new RuntimeException(
+                'NreIratiSeeder trunca escolas e municípios; execute somente em ambientes não produtivos.'
+            );
+        }
+
         if (config('database.default') !== 'sqlite') {
             DB::statement('SET FOREIGN_KEY_CHECKS=0;');
         }

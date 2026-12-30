@@ -10,17 +10,23 @@ use App\Models\ComponenteCurricular;
 use App\Models\Turma;
 use App\Models\OfertaComponente;
 use App\Models\Agendamento;
+use RuntimeException;
 
 class DatabaseSeeder extends Seeder
 {
     public function run(): void
     {
+        if (app()->environment('production')) {
+            throw new RuntimeException(
+                'DatabaseSeeder contém dados de demonstração e não pode ser executado em produção. Use apenas seeders de implantação revisados.'
+            );
+        }
+
         $this->call([
             AdminUserSeeder::class,
             NreIratiSeeder::class,
         ]);
 
-        Usuario::factory(4)->create(['tipo_usuario' => 'administrador', 'id_escola' => null]);
         Escola::all()->each(function ($escola) {
             Usuario::factory(2)->create([
                 'tipo_usuario' => 'diretor',
