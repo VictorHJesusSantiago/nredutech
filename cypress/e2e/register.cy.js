@@ -26,7 +26,7 @@ describe('Testes de Registro de Usuário', () => {
 
   it('deve registrar um novo usuário com sucesso', () => {
     const email = `teste-${Date.now()}@cypress.io`;
-    const senha = 'password123';
+    const senha = 'Test-Password-2026!';
 
     cy.get('input[name="name"]').type('Usuário Cypress');
     cy.get('input[name="email"]').type(email);

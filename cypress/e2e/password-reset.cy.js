@@ -10,8 +10,11 @@ describe('Testes de Redefinição de Senha', () => {
 
   it('deve solicitar o link de redefinição com sucesso', () => {
     cy.visit('/forgot-password');
-    
-    const adminEmail = 'victorhenriquedejesussantiago@gmail.com';
+
+    const adminEmail = Cypress.env('ADMIN_EMAIL');
+    if (!adminEmail) {
+      throw new Error('Configure ADMIN_EMAIL no ambiente do Cypress.');
+    }
     cy.get('input[name="email"]').type(adminEmail);
     cy.get('button[type="submit"]').click();
 
@@ -21,7 +24,7 @@ describe('Testes de Redefinição de Senha', () => {
   it('deve mostrar erro de token inválido na página de redefinição', () => {
     cy.visit('/reset-password/token-falso-para-teste');
 
-    cy.get('input[name="email"]').type('admin@admin.com');
+    cy.get('input[name="email"]').type('naoexiste@cypress.io');
     cy.get('input[name="password"]').type('novasenha123');
     cy.get('input[name="password_confirmation"]').type('outrasenha456');
     cy.get('button[type="submit"]').click();
